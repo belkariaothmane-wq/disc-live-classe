@@ -34,7 +34,7 @@ function pairView(pair, current) {
   const m = room.students.find(s=>s.id===pair.m);
   const c = room.students.find(s=>s.id===pair.c);
   const ready = Number.isInteger(pair.mAnswer) && Number.isInteger(pair.cAnswer);
-  return {id:pair.id, caseId:pair.caseId, manager:m.name, collaborator:c.name, managerReady:Number.isInteger(pair.mAnswer),
+  return {id:pair.id, caseId:pair.caseId, manager:m.name, collaborator:c.name, managerAvatar:m.avatar, collaboratorAvatar:c.avatar, managerReady:Number.isInteger(pair.mAnswer),
     collaboratorReady:Number.isInteger(pair.cAnswer), ...(ready ? {mAnswer:pair.mAnswer,cAnswer:pair.cAnswer} : {}),
     ...(current ? {role:current.id===pair.m?"manager":"collaborateur", answered:Number.isInteger(current.id===pair.m?pair.mAnswer:pair.cAnswer)} : {})};
 }

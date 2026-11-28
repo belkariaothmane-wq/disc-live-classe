@@ -11,7 +11,7 @@ let auth="", state=null, view="students", person="", pending=false, signature=""
 let draftKey="", answers=[], question=0;
 let pairSelected=null, pairId=null;
 const demoPerson={id:"lina",name:"Lina",avatar:"fille",reflexes:[6,2,5,3],attentes:[2,3,4,7]};
-const demoPair={id:"pair",caseId:1,manager:"Lina",collaborator:"Yanis",managerReady:true,collaboratorReady:true,mAnswer:0,cAnswer:2};
+const demoPair={id:"pair",caseId:1,manager:"Lina",collaborator:"Yanis",managerAvatar:"fille",collaboratorAvatar:"garçon",managerReady:true,collaboratorReady:true,mAnswer:0,cAnswer:2};
 let demo=false, studentActivity=null, polling=false, revision=0;
 try {auth=sessionStorage.getItem(authKey)||"";signature=localStorage.getItem("disc-signature")||"";}catch{}
 const e=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -87,14 +87,47 @@ function pairCase(pair) {
 function pairContext(item) {
   return `<h2>${e(item.title)}</h2><p class="sample">${e(item.context)}</p>`;
 }
-function pairCompare(pair) {
+function pairSpeakers(pair) {
   const scenario=pairCase(pair);
-  const choices=[{label:"Manager",name:pair.manager,ready:pair.managerReady,index:pair.mAnswer,items:scenario.manager},
-    {label:"Collaborateur",name:pair.collaborator,ready:pair.collaboratorReady,index:pair.cAnswer,items:scenario.collaborateur}];
-  const ready=choices.every(x=>Number.isInteger(x.index));
+  return [
+    {role:"Manager", name:pair.manager, avatar:pair.managerAvatar, ready:pair.managerReady, index:pair.mAnswer, options:scenario.manager},
+    {role:"Collaborateur", name:pair.collaborator, avatar:pair.collaboratorAvatar, ready:pair.collaboratorReady, index:pair.cAnswer, options:scenario.collaborateur}
+  ];
+}
+function pairDebrief(pair) {
   const same=pair.mAnswer===pair.cAnswer;
-  return `<div class="columns">${choices.map(x=>panel(`<p class="eyebrow">${x.label}</p><h3>${e(x.name)}</h3>${ready?badge(traits[x.index])+e(x.items[x.index]):`<p>${x.ready?"Réponse enregistrée":"En attente de réponse"}</p>`}`,"pair-choice").replace('class="panel pair-choice"',`class="panel pair-choice" style="--tone:${ready?traits[x.index].color:"#b5c1d4"}"`)).join("")}</div>
-    ${ready?`<p class="sample"><strong>${same?"Même priorité":"Priorités différentes"}</strong><br>${same?"Avez-vous choisi cette option pour la même raison ?":"Comment le manager peut-il tenir l’échéance en tenant compte de ce dont le collaborateur a besoin ?"} ${e(scenario.debrief)} Reformulez ensemble la première phrase du manager.</p>`:""}`;
+  const prompt=same?"Avez-vous choisi cette option pour la même raison ?":
+    "Comment le manager peut-il adapter sa décision à l’attente du collaborateur ?";
+  return `<p class="sample"><strong>${same?"Même priorité":"Priorités différentes"}</strong><br>${prompt} ${e(pairCase(pair).debrief)} Reformulez ensemble la première phrase du manager.</p>`;
+}
+function pairPortrait(avatar, mirrored=false) {
+  const silhouette={fille:"long",garçon:"short",neutre:"neutral"}[avatar]||"neutral";
+  return `<div class="pair-portrait ${silhouette}${mirrored?" mirror":""}" aria-hidden="true">
+    <i class="portrait-body"></i><i class="portrait-neck"></i><i class="portrait-hair"></i>
+    <i class="portrait-head"></i><i class="portrait-eye"></i><i class="portrait-mouth"></i></div>`;
+}
+function pairCompare(pair) {
+  const choices=pairSpeakers(pair);
+  const ready=choices.every(x=>Number.isInteger(x.index));
+  return `<div class="columns">${choices.map(x=>{
+    const trait=ready?traits[x.index]:null;
+    return `<article class="panel pair-choice" style="--tone:${trait?.color||"#b5c1d4"}">
+      <div class="pair-label">${pairPortrait(x.avatar)}<div><p class="eyebrow">${x.role}</p><h3>${e(x.name)}</h3></div></div>
+      ${trait?badge(trait)+e(x.options[x.index]):`<p>${x.ready?"Réponse enregistrée":"En attente de réponse"}</p>`}</article>`;
+  }).join("")}</div>${ready?pairDebrief(pair):""}`;
+}
+function pairProjection(pair) {
+  const scenario=pairCase(pair);
+  return panel(`<div class="pair-stage"><p class="eyebrow">Débrief du binôme</p><h1>${e(scenario.title)}</h1>
+    <p class="pair-scene">${e(scenario.context)}</p>
+    <div class="pair-dialogue">${pairSpeakers(pair).map((speaker,i)=>{
+      const trait=traits[speaker.index];
+      return `<article class="speaker speaker-${i===0?"manager":"collaborator"}" style="--tone:${trait.color}">
+        <div class="speaker-card">${pairPortrait(speaker.avatar,i===1)}
+          <h2>${e(speaker.name)}</h2><p class="speaker-role">${speaker.role}</p></div>
+        <blockquote class="speech-bubble"><p>${e(speaker.options[speaker.index])}</p></blockquote>
+      </article>`;
+    }).join("")}</div>${pairDebrief(pair)}</div>`,"pair-projection");
 }
 function home() {
   return `<section class="hero"><div class="hero-copy"><p class="eyebrow">Atelier management</p><h1>DISC LIVE</h1><p>Repérer vos réflexes, comprendre ce que l’autre attend et adapter votre façon de manager.</p><div class="row"><a class="btn primary" href="/teacher">Préparer une séance</a><a class="btn" href="/student">Rejoindre une séance</a></div></div>
@@ -252,7 +285,7 @@ function projection() {
     return panel(`<p class="eyebrow">Bilan collectif</p><h1>${key==="reflexes"?"Mes réflexes":"Mes attentes"}</h1>${profile(groupTitles[key],scores,null,count)}`);
   }
   if(state.phase===0)return lesson();
-  if(state.phase===3&&state.pair)return panel(`<h1>Débrief du binôme</h1>${pairContext(pairCase(state.pair))}${pairCompare(state.pair)}`);
+  if(state.phase===3&&state.pair)return pairProjection(state.pair);
   if(state.phase===3)return panel(`<h1>Jeu en binôme</h1><p>Ouvrez votre situation sur le téléphone. Répondez individuellement selon votre rôle, puis comparez les deux réponses.</p>`);
   return panel(`<h1>${phases[state.phase]}</h1><p>Sur votre téléphone, ouvrez « ${studentLabels[state.phase-1]} ».</p>`);
 }
