@@ -1,6 +1,8 @@
 "use strict";
 require("./content");
 const QRCode = require("qrcode");
+const slides = require("./presentation.json").map(slide=>Buffer.from(slide.image,"base64"));
+if(slides.length!==DISC.slideTitles.length) throw Error("Présentation DISC incomplète.");
 const http = require("node:http");
 const fs = require("node:fs");
 const {randomBytes,timingSafeEqual,createHash} = require("node:crypto");
@@ -18,7 +20,7 @@ const host = option("--host") || "0.0.0.0";
 let room = makeRoom();
 
 function makeRoom() {
-  return {code:randomBytes(4).toString("hex").toUpperCase(), phase:0, chapter:0, example:0,
+  return {code:randomBytes(4).toString("hex").toUpperCase(), phase:0, chapter:0,
     students:[], pairs:[], reveal:null, projectedPair:null, projectedStudent:null, invite:false};
 }
 function summary(key, students) {
@@ -41,7 +43,7 @@ function publicProfile({name,avatar,reflexes,attentes}) {
 }
 function state(role, credential) {
   const base = {phase:room.phase};
-  if (role==="teacher") return {...base, chapter:room.chapter, example:room.example, code:room.code, reveal:room.reveal, projectedPair:room.projectedPair, projectedStudent:room.projectedStudent, invite:room.invite,
+  if (role==="teacher") return {...base, chapter:room.chapter, code:room.code, reveal:room.reveal, projectedPair:room.projectedPair, projectedStudent:room.projectedStudent, invite:room.invite,
     students:room.students.map(({id,name,avatar,reflexes,attentes})=>({id,name,avatar,reflexes,attentes})),
     pairs:room.pairs.map(pair=>pairView(pair)), groups:aggregates()};
   if (role==="student") {
@@ -52,7 +54,7 @@ function state(role, credential) {
   }
   const pair = room.phase===3 && room.pairs.find(p=>p.id===room.projectedPair);
   const student=room.students.find(p=>p.id===room.projectedStudent);
-  return {...base, chapter:room.chapter, example:room.example, invite:room.invite?room.code:null, student:student?publicProfile(student):null, group:room.reveal?{key:room.reveal,...summary(room.reveal,room.students)}:null, pair:pair?pairView(pair):null};
+  return {...base, chapter:room.chapter, invite:room.invite?room.code:null, student:student?publicProfile(student):null, group:room.reveal?{key:room.reveal,...summary(room.reveal,room.students)}:null, pair:pair?pairView(pair):null};
 }
 function send(res,status,body,type="application/json") {
   res.writeHead(status,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"});
@@ -73,14 +75,11 @@ function clearProjection() {
 function command(data) {
   const {action} = data;
   if (action==="phase" && Number.isInteger(data.phase) && data.phase>=0 && data.phase<=3) {
-    if(room.phase!==data.phase)clearProjection();
+    if(room.phase!==data.phase||data.phase===0)clearProjection();
     room.phase=data.phase;
   } else if (action==="lesson") {
-    if(!Number.isInteger(data.chapter) || data.chapter<0 || data.chapter>=DISC.lesson.chapters.length) throw Error("Chapitre inconnu.");
+    if(!Number.isInteger(data.chapter) || data.chapter<0 || data.chapter>=slides.length) throw Error("Diapositive inconnue.");
     room.chapter=data.chapter;
-  } else if (action==="lesson-example") {
-    if (!Number.isInteger(data.example) || !DISC.roleExamples[data.example]) throw Error("Exemple inconnu.");
-    room.example=data.example;
   } else if (action==="project-group" && [null,"reflexes","attentes"].includes(data.key)) {
     clearProjection();
     room.reveal=data.key;
@@ -122,6 +121,10 @@ const server = http.createServer(async(req,res)=>{
     const route=url.pathname;
     const method=req.method;
     const credential=req.headers.authorization?.replace(/^Bearer /,"");
+    const slide=route.match(/^\/presentation\/slide-(\d+)\.webp$/);
+    if(method==="GET"&&slide && slides[Number(slide[1])-1]) {
+      return send(res,200,slides[Number(slide[1])-1],"image/webp");
+    }
     if(method==="GET"&&route==="/invite-qr.png"){
       const code=url.searchParams.get("code");
       if(!room.invite||code!==room.code) return send(res,404,{error:"Invitation indisponible."});

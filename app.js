@@ -67,47 +67,19 @@ function groups(data) {
   }).join("")}</div>`;
 }
 function lesson(controls=false) {
-  const course=DISC.lesson;
+  const total=DISC.slideTitles.length;
   const current=state.chapter ?? 0;
-  const courseExample=state.example ?? 0;
-  const chapter=course.chapters[current];
-  const names=traits.map((trait,i)=>i===3?"Conformité / Conscienciosité":trait.label);
-  const tile=(fields)=>`<div class="course-grid">${traits.map((trait,i)=>`<article class="course-tile" style="--tone:${trait.color}">
-    ${badge(trait)}<h3>${names[i]}</h3>${fields(course.styles[i],trait)}</article>`).join("")}</div>`;
-  const fields=(rows)=>rows.map(([label,value])=>`<p><strong>${label}</strong><br>${e(value)}</p>`).join("");
-  const chips=(indexes)=>indexes.map(i=>badge(traits[i])).join(" ");
-  const roleExamples=()=>{
-    const example=DISC.roleExamples[courseExample];
-    return `<h3>${e(example.title)}</h3><div class="course-grid">${traits.map((trait,i)=>{
-      const role=example.examples[i];
-      return `<article class="course-tile" style="--tone:${trait.color}">${badge(trait)}<h3>${e(trait.label)}</h3>
-        ${fields([["Manager · Mon premier réflexe",role.manager],["Collaborateur · Ce que j’attends",role.collaborateur]])}</article>`;
-    }).join("")}</div>`;
-  };
-  const bodies=[
-    ()=>`<p>${e(course.history)}</p><div class="course-keywords">${course.uses.map(use=>`<span>${e(use)}</span>`).join("")}</div>
-      <p><strong>DISC</strong> · ${names.join(" · ")}</p><p>Chaque tendance présente des atouts selon la tâche et les personnes. Une même personne peut mobiliser plusieurs tendances.</p>`,
-    ()=>`<div class="course-axis">
-      <article><h3>Rythme d’action</h3><p>${chips([0,1])} Action plus rapide et directe</p><p>${chips([2,3])} Approche plus posée et réfléchie</p></article>
-      <article><h3>Orientation de l’attention</h3><p>${chips([0,3])} Tâche, résultat ou critères</p><p>${chips([1,2])} Relations, échanges ou coopération</p></article>
-      </div><p class="muted">Le rythme et l’orientation sont deux dimensions distinctes. On peut être orienté vers la tâche tout en privilégiant une analyse posée.</p>`,
-    ()=>tile((details,trait)=>`<p>${e(trait.description)}</p>`+fields([["Force",details.forces],["Préférences",details.preference],["Point de vigilance",trait.limit]])),
-    ()=>tile((details,trait)=>`<p><strong>${e(details.style)}</strong></p>`+
-      fields([["Quand je manage",DISC.roleExamples[0].examples[traits.indexOf(trait)].manager],
-        ["Quand je suis managé",DISC.roleExamples[0].examples[traits.indexOf(trait)].collaborateur],["Point de vigilance",details.caution]])),
-    ()=>tile(details=>fields([["Ce qui peut aider",details.expect],["À privilégier",details.adapt],["À éviter",details.avoid]])),
-    ()=>roleExamples()+"<p>Vous pouvez adapter le canal, le niveau de détail, le degré d’autonomie ou les points d’appui.</p>",
-    ()=>`<ul class="course-limits">${course.limits.map(limit=>`<li>${e(limit)}</li>`).join("")}</ul><p class="sample"><strong>À retenir</strong><br>${e(course.takeaway)}</p>`
-  ];
-  return `<section class="course"><p class="eyebrow">Cours DISC · ${current+1} / ${course.chapters.length}</p>
-    <h2>${e(chapter.title)}</h2>
-    ${controls?`<div class="course-controls row">
+  const title=DISC.slideTitles[current];
+  return `<section class="presentation" aria-label="Présentation DISC">
+    ${controls?`<div class="row presentation-controls">
       ${button("Précédent","lesson",{value:current-1,disabled:current===0})}
-      <label for="course-chapter">Chapitre</label><select id="course-chapter">${course.chapters.map((item,i)=>`<option value="${i}" ${i===current?"selected":""}>${e(item.title)}</option>`).join("")}</select>
-      ${button("Suivant","lesson",{value:current+1,disabled:current===course.chapters.length-1})}
-    </div>`:""}<p class="course-intro">${e(chapter.intro)}</p>
-    ${controls&&current===5?`<label for="course-example">Exemple à projeter</label> <select id="course-example">${DISC.roleExamples.map((item,i)=>`<option value="${i}" ${i===courseExample?"selected":""}>${e(item.title)}</option>`).join("")}</select>`:""}
-    ${bodies[current]()}<p class="sample"><strong>À discuter</strong><br>${e(chapter.discussion)}</p></section>`;
+      <label for="course-chapter">Diapositive</label>
+      <select id="course-chapter">${DISC.slideTitles.map((name,i)=>`<option value="${i}" ${i===current?"selected":""}>${i+1} · ${e(name)}</option>`).join("")}</select>
+      ${button("Suivant","lesson",{value:current+1,disabled:current===total-1})}
+      <span class="muted">${current+1} / ${total}</span>
+    </div>`:""}
+    <img class="disc-slide" src="/presentation/slide-${current+1}.webp" width="1920" height="1080" alt="${e(title)}">
+  </section>`;
 }
 function pairCase(pair) {
   return DISC.pairCases.find(item=>item.id===pair.caseId) || DISC.pairCases[0];
@@ -191,13 +163,37 @@ function teacher() {
   <div class="teacher-shell"><div>${panel(views+contents)}</div><aside>${panel(`<h2>Accès étudiant</h2><p>Code de séance <strong>${e(state.code)}</strong></p>
   <p>${state.students.length} inscrit(s)</p><div class="row">${demo?"":`<a class="btn" href="/student?code=${e(state.code)}" target="_blank" rel="noopener">Lien étudiant</a>${button("Copier le lien","copy")}${button(state.invite?"Masquer le QR code":"Projeter le QR code","project-invite",{primary:!state.invite})}`}<a class="btn" href="/projection" target="_blank" rel="noopener">Ouvrir la projection</a></div>${demo?button("Quitter la démonstration","exit-demo"):button("Nouvelle séance","reset")}`)}</aside></div>`;
 }
+function questionnaireDraft(key) {
+  return "disc-draft-v2-"+auth+"-"+key;
+}
+function answerOrder(key,index,participant) {
+  let seed=2166136261;
+  for(const char of participant+":"+key+":"+index)seed=Math.imul(seed^char.charCodeAt(0),16777619);
+  const order=[0,1,2,3];
+  for(let i=order.length-1;i>0;i--){
+    // A stable shuffle keeps each option in place when the student returns.
+    seed^=seed<<13;
+    seed^=seed>>>17;
+    seed^=seed<<5;
+    const j=(seed>>>0)%(i+1);
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  return order;
+}
 function questionnaire(key) {
-  if(key!==draftKey){draftKey=key;question=0;try{answers=JSON.parse(sessionStorage.getItem("disc-draft-"+auth+"-"+key))||[];}catch{answers=[];}}
+  if(key!==draftKey){
+    draftKey=key;
+    let saved;
+    try{saved=JSON.parse(sessionStorage.getItem(questionnaireDraft(key)));}catch{}
+    answers=Array.isArray(saved)?saved:[];
+    const unanswered=DISC[key].findIndex((_,i)=>!Number.isInteger(answers[i]));
+    question=unanswered<0?DISC[key].length-1:unanswered;
+  }
   const item=DISC[key][question];
-  const permutation=Array.from({length:4},(_,i)=>(i+question+Math.floor(question/4))%4);
+  const permutation=answerOrder(key,question,auth);
   return panel(`<p class="eyebrow">${key==="reflexes"?"Comment j’agis":"Ce que j’attends de mon manager"} · ${question+1}/${DISC[key].length}</p>
   <progress max="${DISC[key].length}" value="${answers.filter(Number.isInteger).length}" aria-label="Progression"></progress>
-  <h2>${e(item[0])}</h2><div class="answers">${permutation.map(i=>button(item[i+1],"option",{value:i,pressed:answers[question]===i})).join("")}</div>
+  <h2>${e(item[0])}</h2>${question===0?'<p class="muted">Plusieurs réponses peuvent te convenir. Choisis celle que tu privilégierais en premier.</p>':""}<div class="answers">${permutation.map(i=>button(item[i+1],"option",{value:i,pressed:answers[question]===i})).join("")}</div>
   <div class="row form-actions">${button("Précédente","prev",{disabled:question===0})}${button(question===DISC[key].length-1?"Voir mon bilan":"Suivante","next",{primary:true,disabled:!Number.isInteger(answers[question])})}</div>`,"narrow");
 }
 function completedTest(key) {
@@ -255,7 +251,7 @@ function projection() {
     const {key,scores,count}=state.group;
     return panel(`<p class="eyebrow">Bilan collectif</p><h1>${key==="reflexes"?"Mes réflexes":"Mes attentes"}</h1>${profile(groupTitles[key],scores,null,count)}`);
   }
-  if(state.phase===0)return panel(`<h1>Comprendre le DISC</h1>${lesson()}`);
+  if(state.phase===0)return lesson();
   if(state.phase===3&&state.pair)return panel(`<h1>Débrief du binôme</h1>${pairContext(pairCase(state.pair))}${pairCompare(state.pair)}`);
   if(state.phase===3)return panel(`<h1>Jeu en binôme</h1><p>Ouvrez votre situation sur le téléphone. Répondez individuellement selon votre rôle, puis comparez les deux réponses.</p>`);
   return panel(`<h1>${phases[state.phase]}</h1><p>Sur votre téléphone, ouvrez « ${studentLabels[state.phase-1]} ».</p>`);
@@ -310,7 +306,6 @@ async function teacherAction(payload) {
   else if(payload.action==="phase")state.phase=payload.phase;
   else if(payload.action==="project-group")state.reveal=payload.key;
   else if(payload.action==="lesson")state.chapter=payload.chapter;
-  else if(payload.action==="lesson-example")state.example=payload.example;
   if(payload.action==="phase"||payload.action==="reset") {
     view=state.phase===0?"lesson":state.phase===3?"pairs":"students";
   }
@@ -331,7 +326,7 @@ root.addEventListener("click",event=>{
   if(action==="copy"){navigator.clipboard.writeText(location.origin+"/student?code="+state.code).then(()=>notify("Lien copié.")).catch(()=>notify("Copiez l’adresse du lien étudiant."));return;}
   if(action==="option"){
     answers[question]=Number(value);
-    try{sessionStorage.setItem("disc-draft-"+auth+"-"+draftKey,JSON.stringify(answers));}catch{}
+    try{sessionStorage.setItem(questionnaireDraft(draftKey),JSON.stringify(answers));}catch{}
     render();return;
   }
   if(action==="prev"){question--;render();return;}
@@ -353,6 +348,15 @@ root.addEventListener("click",event=>{
   };
   if(Object.hasOwn(inputs,action))run(()=>teacherAction({action,...inputs[action]}));
 });
+document.addEventListener("keydown",event=>{
+  if(appRole!=="teacher"||!state||view!=="lesson"||event.altKey||event.ctrlKey||event.metaKey||
+    event.target.closest("input, select, textarea, [contenteditable], button, a"))return;
+  if(!["ArrowLeft","ArrowRight"].includes(event.key))return;
+  const next=(state.chapter ?? 0)+(event.key==="ArrowRight"?1:-1);
+  if(next<0||next>=DISC.slideTitles.length)return;
+  event.preventDefault();
+  run(()=>teacherAction({action:"lesson",chapter:next}));
+});
 root.addEventListener("submit",event=>{
   event.preventDefault();
   const data=Object.fromEntries(new FormData(event.target));
@@ -361,10 +365,6 @@ root.addEventListener("submit",event=>{
   if(event.target.id==="pair")run(()=>teacherAction({action:"pair",...data,caseId:data.caseId?Number(data.caseId):null}));
 });
 root.addEventListener("change",event=>{
-  if(event.target.id==="course-example"){
-    run(()=>teacherAction({action:"lesson-example",example:Number(event.target.value)}));
-    return;
-  }
   if(event.target.id==="course-chapter"){
     run(()=>teacherAction({action:"lesson",chapter:Number(event.target.value)}));
     return;
