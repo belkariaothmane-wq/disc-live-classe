@@ -56,9 +56,46 @@ function deck(interactive){
       return interactive&&!played?button(n,"draw",n,"tile"):`<div class="tile ${played?"played":""}">${n}${played?'<small>Jouée</small>':""}</div>`;
     }).join("")}</div>`);
 }
+function rankingRows(entries,previousRanks=new Map()){
+  return entries.map(({name,rank,points})=>{
+    const previous=previousRanks.get(name);
+    const change=previous===undefined?0:previous-rank;
+    const movement=change===0?"":`<small class="rank-movement ${change>0?"rank-up":"rank-down"}"
+      aria-label="${Math.abs(change)} place(s) ${change>0?"gagnée(s)":"perdue(s)"}">${change>0?"↑":"↓"} ${Math.abs(change)}</small>`;
+    return `<li data-player="${e(name)}"><strong>${rank}</strong><span>${e(name)} ${movement}</span><b>${number(points)} pts</b></li>`;
+  }).join("");
+}
 function ranking(){
   return panel(`<h2>Classement complet</h2>
-    ${state.ranking?.length?`<ol class="ranking">${state.ranking.map(p=>`<li><strong>${p.rank}</strong><span>${e(p.name)}</span><b>${number(p.points)} pts</b></li>`).join("")}</ol>`:"<p>Aucun participant inscrit.</p>"}`);
+    ${state.ranking?.length?`<ol class="ranking">${rankingRows(state.ranking)}</ol>`:"<p>Aucun participant inscrit.</p>"}`);
+}
+function animateProjectedRanking(){
+  const list=app.querySelector(".ranking");
+  if(!list||!state.showRanking)return;
+  const storageKey=(embedded?"disc-live":"management-cartes")+"-projected-ranking";
+  let previous;
+  try{
+    previous=JSON.parse(sessionStorage.getItem(storageKey));
+    sessionStorage.setItem(storageKey,JSON.stringify({code:state.code,entries:state.ranking}));
+  }catch{}
+  if(previous?.code!==state.code||!Array.isArray(previous.entries))return;
+  const oldRanks=new Map(previous.entries.map(p=>[p.name,p.rank]));
+  const positions=new Map();
+  const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(!reduceMotion){
+    list.innerHTML=rankingRows(previous.entries);
+    for(const row of list.children)positions.set(row.dataset.player,row.getBoundingClientRect());
+  }
+  list.innerHTML=rankingRows(state.ranking,oldRanks);
+  for(const row of list.children){
+    const before=positions.get(row.dataset.player);
+    if(!before)continue;
+    const after=row.getBoundingClientRect();
+    const x=before.left-after.left;
+    const y=before.top-after.top;
+    if(x||y)row.animate([{transform:`translate(${x}px,${y}px)`,zIndex:1},{transform:"translate(0,0)",zIndex:1}],
+      {duration:850,easing:"cubic-bezier(.2,.7,.25,1)"});
+  }
 }
 function timer(){
   return `<div class="clock"><strong id="remaining">—</strong><span>secondes</span></div>`;
@@ -125,6 +162,7 @@ function render(){
   document.body.classList.toggle("project",role==="projection");
   const rankingOpen=app.querySelector("details")?.open;
   app.innerHTML=({home,teacher,student,projection}[role]||home)();
+  if(role==="projection")animateProjectedRanking();
   if(rankingOpen&&app.querySelector("details"))app.querySelector("details").open=true;
   tick();
 }
