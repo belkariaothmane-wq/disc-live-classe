@@ -8,3 +8,7 @@ button,input,select{font:inherit}.btn{display:inline-block;padding:10px 13px;bor
 @media(prefers-reduced-motion:reduce){.flip{animation:none}}
 
 .embedded{background:transparent}.embedded header,.embedded footer{display:none}.embedded main,.embedded.project main{width:100%;margin:0 auto}.embedded #status:not(:empty){position:absolute}
+
+.project .ranking li{grid-template-columns:2em minmax(0,1fr) auto}
+.project .ranking li span{overflow-wrap:anywhere}
+@media(min-width:780px){.project .ranking{grid-template-columns:repeat(2,minmax(0,1fr))}}

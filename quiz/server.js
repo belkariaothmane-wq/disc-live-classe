@@ -30,10 +30,10 @@ module.exports = function createQuizHandler(password, classroom) {
     return indexes;
   }
 
-  function ranking(limit) {
+  function ranking() {
     const sorted=[...room.players.values()].sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name,"fr"));
     let previous, rank=0;
-    return sorted.slice(0,limit).map(({name,points},i)=>{
+    return sorted.map(({name,points},i)=>{
       if(previous!==points)rank=i+1;
       previous=points;
       return {rank,name,points};
@@ -50,8 +50,7 @@ module.exports = function createQuizHandler(password, classroom) {
     const info={phase:room.phase, serverNow:now, total:room.players.size, cards:questions.length,
       played:[...room.played], showRanking:room.showRanking};
     if(role==="teacher"||role==="projection")info.code=room.code;
-    if(role==="teacher")info.ranking=ranking(300);
-    else if(role==="projection"&&room.showRanking)info.ranking=ranking(5);
+    if(role==="teacher"||(role==="projection"&&room.showRanking))info.ranking=ranking();
     if(player)info.me={name:player.name,points:player.points};
     if(!round)return info;
     const [topic,question,options,correct,explanation]=questions[round.index];

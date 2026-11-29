@@ -56,8 +56,8 @@ function deck(interactive){
       return interactive&&!played?button(n,"draw",n,"tile"):`<div class="tile ${played?"played":""}">${n}${played?'<small>Jouée</small>':""}</div>`;
     }).join("")}</div>`);
 }
-function podium(){
-  return panel(`<h2>Classement ${role==="projection"?"· Top 5":""}</h2>
+function ranking(){
+  return panel(`<h2>Classement complet</h2>
     ${state.ranking?.length?`<ol class="ranking">${state.ranking.map(p=>`<li><strong>${p.rank}</strong><span>${e(p.name)}</span><b>${number(p.points)} pts</b></li>`).join("")}</ol>`:"<p>Aucun participant inscrit.</p>"}`);
 }
 function timer(){
@@ -85,7 +85,7 @@ function teacher(){
     closed:button("Révéler la bonne réponse","reveal","","primary"),
     result:button("Choisir la carte suivante","deck","","primary")
   };
-  const rank=["deck","result"].includes(state.phase)?button(state.showRanking?"Masquer le classement projeté":"Projeter le Top 5","ranking"):"";
+  const rank=["deck","result"].includes(state.phase)?button(state.showRanking?"Masquer le classement projeté":"Projeter le classement complet","ranking"):"";
   const access = `<section class="access panel"><div><p class="eyebrow">Code de séance</p><strong>${e(state.code)}</strong></div>
   <a class="btn" href="/quiz/student?code=${e(state.code)}" target="_blank" rel="noopener">Lien étudiant</a>${button("Copier le lien","copy")}
   <a class="btn" href="/quiz/projection" target="_blank" rel="noopener">Ouvrir la projection</a>
@@ -93,12 +93,12 @@ function teacher(){
   return `${embedded?'':access}
   ${controls[state.phase]||rank?panel(`<div class="row">${controls[state.phase]}${rank}</div>`):""}
   ${state.phase==="deck"?deck(true):question()}
-  <details ${state.showRanking?"open":""}><summary>Consulter le classement</summary>${podium()}</details>
+  <details ${state.showRanking?"open":""}><summary>Consulter le classement</summary>${ranking()}</details>
   <div class="row footer-controls">${embedded?"":button("Nouvelle séance","reset")}</div>`;
 }
 function projection(){
   if(!state)return panel("<h1>Connexion à la séance…</h1>");
-  if(state.showRanking)return podium();
+  if(state.showRanking)return ranking();
   if(state.phase==="deck")return `<p class="join-code">Rejoindre le jeu · ${e(state.code)}</p>${deck(false)}`;
   if(state.phase==="preview")return panel(`<p class="eyebrow">Carte ${state.round.number}</p><h1>${e(state.round.topic)}</h1><p>Préparez-vous. La question apparaît au top départ.</p>`,"flip");
   return question();
