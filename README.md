@@ -39,3 +39,7 @@ depuis l’espace enseignant et par l’étudiant concerné.
 Ajoutez votre original JPEG dans `assets/signature.jpg`. Le sélecteur
 d’image sur l’accueil permet aussi de prévisualiser votre PNG, JPEG ou WebP
 dans le navigateur. Cette prévisualisation reste sur cet appareil.
+
+## Quiz management et DISC
+
+Dans l’espace enseignant, ouvrez **Quiz management et DISC** et utilisez le même mot de passe. Depuis le quiz, partagez son lien étudiant et ouvrez sa projection. Le quiz a son propre code et son propre classement. Après chaque vote, cliquez sur **Révéler la bonne réponse**, puis sur **Choisir la carte suivante**.

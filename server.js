@@ -9,6 +9,7 @@ const {randomBytes,timingSafeEqual,createHash} = require("node:crypto");
 const token = () => randomBytes(24).toString("hex");
 const password = process.env.TEACHER_PASSWORD || token();
 if (process.env.RENDER === "true" && !process.env.TEACHER_PASSWORD) throw Error("TEACHER_PASSWORD requis.");
+const handleQuiz = require("./quiz/server")(password);
 const admin = token();
 const hash = text => createHash("sha256").update(text).digest();
 function option(name) {
@@ -119,6 +120,7 @@ const server = http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,"http://localhost");
     const route=url.pathname;
+    if(route==="/quiz"||route.startsWith("/quiz/")) return handleQuiz(req,res);
     const method=req.method;
     const credential=req.headers.authorization?.replace(/^Bearer /,"");
     const slide=route.match(/^\/presentation\/slide-(\d+)\.webp$/);
