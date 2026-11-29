@@ -5,8 +5,9 @@ const { createHash, randomBytes, randomInt, timingSafeEqual } = require("node:cr
 const questions = require("./questions");
 const token = () => randomBytes(24).toString("hex");
 
-module.exports = function createQuizHandler(password) {
-  const teacherKey = token();
+module.exports = function createQuizHandler(password, classroom) {
+  const teacherKey = classroom?.teacherKey ?? token();
+  let classCode;
   const digest = value => createHash("sha256").update(value).digest();
   const durations = [20, 30, 45, 60];
   const assets = new Map([
@@ -106,7 +107,23 @@ module.exports = function createQuizHandler(password) {
 
   return async function handleQuiz(req,res){
     try{
-      const path=new URL(req.url,"http://localhost").pathname.slice("/quiz".length) || "/";
+      const prefix = classroom ? "/quiz/atelier" : "/quiz";
+      const path = new URL(req.url,"http://localhost").pathname.slice(prefix.length) || "/";
+      if (classroom) {
+        const session = classroom.session();
+        if (session.phase !== 4) return reply(res,409,{error:"Le quiz est fermé."});
+        if (classCode !== session.code) {
+          room = createRoom();
+          classCode = session.code;
+        }
+        for (const student of session.students) {
+          if (!room.players.has(student.token)) {
+            room.players.set(student.token,{id:student.token,name:student.name,points:0});
+          }
+        }
+        room.code = session.code;
+        if (path === "/api/join" || path === "/api/login") return reply(res,404,{error:"Passez par DISC LIVE."});
+      }
       const method=req.method;
       const bearer=req.headers.authorization?.replace(/^Bearer /,"");
       if(method==="GET"&&path==="/health")return reply(res,200,{ok:true});

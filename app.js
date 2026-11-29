@@ -172,8 +172,10 @@ function questionnairePreview(key) {
 function teacher() {
   if(!state)return signIn();
   const selected=state.students.find(s=>s.id===person);
-  const stepLabels=["Présenter le DISC","Top départ · Mes réflexes","Top départ · Mes attentes","Top départ · Jeu en binôme"];
-  const steps=`<div class="tabs" aria-label="Activité de la séance">${stepLabels.map((title,i)=>button(title,"phase",{value:i,pressed:state.phase===i})).join("")}</div>`;
+  const stepLabels=["Présenter le DISC","Top départ · Mes réflexes","Top départ · Mes attentes","Top départ · Jeu en binôme","Quiz management et DISC"];
+  const steps=`<div class="tabs" aria-label="Activité de la séance">${stepLabels.map((title,i)=>button(title,"phase",{value:i,pressed:state.phase===i,disabled:demo&&i===4})).join("")}</div>`;
+  if(state.phase===4)return `<p class="eyebrow">Pilotage de la séance</p><h1>Espace enseignant</h1>${steps}
+    <div class="row watch"><a class="btn" href="/student?code=${e(state.code)}" target="_blank" rel="noopener">Lien étudiant</a><a class="btn" href="/projection" target="_blank" rel="noopener">Ouvrir la projection</a></div>${quizFrame("teacher")}`;
   const key=state.phase===1?"reflexes":state.phase===2?"attentes":null;
   const views=`<div class="row watch">${["students","groups","pairs","lesson"].map((id,i)=>button(["Étudiants","Bilan du groupe","Binômes","Support de cours"][i],"view",{value:id,pressed:id===view})).join("")}</div>`;
   const roster=state.students.length?`<div class="roster">${state.students.map(s=>`<button type="button" data-action="person" data-value="${e(s.id)}"><strong>${e(s.name)}</strong><span>${Number(Boolean(s.reflexes))+Number(Boolean(s.attentes))}/2 questionnaires</span></button>`).join("")}</div>`:"<p>Aucun étudiant inscrit pour le moment.</p>";
@@ -245,6 +247,7 @@ function studentMenu() {
 }
 function student() {
   if(!state)return join();
+  if(state.phase===4)return quizFrame("student");
   if(!studentActivity)return studentMenu();
   const back=`<div class="row watch">${button("Retour aux activités","student-back")}</div>`;
   if(studentActivity!=="pair"){
@@ -270,6 +273,7 @@ function student() {
 }
 function projection() {
   if(!state)return panel("<h1>Connexion à la séance…</h1>");
+  if(state.phase===4)return quizFrame("projection");
   if(state.invite){
     const code=encodeURIComponent(state.invite);
     const link="/student?code="+code;
@@ -309,10 +313,19 @@ function drawAvatar(canvas) {
   scores.forEach((n,i)=>{const height=235*n/sum(scores);ctx.fillStyle=traits[i].color;ctx.fillRect(0,y,160,height+.3);y+=height;});
   ctx.restore();
 }
+function quizFrame(role) {
+  return `<iframe class="quiz-frame" title="Quiz management et DISC" src="/quiz/${role}?atelier"></iframe>`;
+}
+window.addEventListener("message",event=>{
+  const frame=root.querySelector(".quiz-frame");
+  const height=event.data?.quizHeight;
+  if(frame&&event.origin===location.origin&&event.source===frame.contentWindow&&Number.isFinite(height)&&height>0)frame.style.height=height+"px";
+});
 function render() {
   document.body.classList.toggle("projector",appRole==="projection");
   document.body.classList.toggle("student-only",appRole==="student");
   if(appRole==="student")document.querySelector(".brand")?.removeAttribute("href");
+  if(state?.phase===4&&root.querySelector(".quiz-frame"))return;
   const pairValues = [...root.querySelectorAll("#pair select")].map(select=>select.value);
   root.innerHTML=({home,teacher,student,projection}[appRole]||home)();
   root.querySelectorAll("#pair select").forEach((select,i)=>{

@@ -2,7 +2,9 @@
 const app=document.querySelector("#app");
 const notice=document.querySelector("#status");
 const role=location.pathname.slice("/quiz/".length)||"home";
-const key="management-cartes-"+role;
+const embedded = new URLSearchParams(location.search).has("atelier") && window.parent !== window;
+const key=embedded ? "disc-live-"+role : "management-cartes-"+role;
+if (embedded) document.body.classList.add("embedded");
 const letters="ABCD";
 let state=null,auth="",duration=30,inFlight=false,mutating=false,revision=0,offset=0,noticeTimer;
 try{auth=sessionStorage.getItem(key)||"";}catch{}
@@ -17,7 +19,7 @@ async function api(route,data){
   const headers=auth?{Authorization:"Bearer "+auth}:{};
   if(data)headers["Content-Type"]="application/json";
   const begin=Date.now();
-  const response=await fetch("/quiz/api/"+route,{method:data?"POST":"GET",headers,
+  const response=await fetch((embedded?"/quiz/atelier/api/":"/quiz/api/")+route,{method:data?"POST":"GET",headers,
     body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(7000)});
   const body=await response.json();
   if(!response.ok)throw Object.assign(Error(body.error),{status:response.status});
@@ -84,14 +86,15 @@ function teacher(){
     result:button("Choisir la carte suivante","deck","","primary")
   };
   const rank=["deck","result"].includes(state.phase)?button(state.showRanking?"Masquer le classement projeté":"Projeter le Top 5","ranking"):"";
-  return `<section class="access panel"><div><p class="eyebrow">Code de séance</p><strong>${e(state.code)}</strong></div>
+  const access = `<section class="access panel"><div><p class="eyebrow">Code de séance</p><strong>${e(state.code)}</strong></div>
   <a class="btn" href="/quiz/student?code=${e(state.code)}" target="_blank" rel="noopener">Lien étudiant</a>${button("Copier le lien","copy")}
   <a class="btn" href="/quiz/projection" target="_blank" rel="noopener">Ouvrir la projection</a>
-  <span class="muted">${state.total} inscrit(s)</span></section>
+  <span class="muted">${state.total} inscrit(s)</span></section>`;
+  return `${embedded?'':access}
   ${controls[state.phase]||rank?panel(`<div class="row">${controls[state.phase]}${rank}</div>`):""}
   ${state.phase==="deck"?deck(true):question()}
   <details ${state.showRanking?"open":""}><summary>Consulter le classement</summary>${podium()}</details>
-  <div class="row footer-controls">${button("Nouvelle séance","reset")}</div>`;
+  <div class="row footer-controls">${embedded?"":button("Nouvelle séance","reset")}</div>`;
 }
 function projection(){
   if(!state)return panel("<h1>Connexion à la séance…</h1>");
@@ -171,3 +174,7 @@ app.addEventListener("submit",event=>{
   });
 });
 render();poll();setInterval(poll,600);setInterval(tick,120);
+
+if (embedded) new ResizeObserver(() => {
+  window.parent.postMessage({quizHeight: Math.ceil(app.getBoundingClientRect().bottom + 10)},location.origin);
+}).observe(app);

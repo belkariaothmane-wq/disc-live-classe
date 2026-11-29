@@ -42,4 +42,4 @@ dans le navigateur. Cette prévisualisation reste sur cet appareil.
 
 ## Quiz management et DISC
 
-Dans l’espace enseignant, ouvrez **Quiz management et DISC** et utilisez le même mot de passe. Depuis le quiz, partagez son lien étudiant et ouvrez sa projection. Le quiz a son propre code et son propre classement. Après chaque vote, cliquez sur **Révéler la bonne réponse**, puis sur **Choisir la carte suivante**.
+Après le jeu en binôme, sélectionnez **Quiz management et DISC** dans l’espace enseignant. Le quiz s’ouvre dans la séance en cours, avec les mêmes participants et le même écran de projection. Après chaque vote, cliquez sur **Révéler la bonne réponse**, puis sur **Choisir la carte suivante**.

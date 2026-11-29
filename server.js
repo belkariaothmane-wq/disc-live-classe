@@ -11,6 +11,7 @@ const password = process.env.TEACHER_PASSWORD || token();
 if (process.env.RENDER === "true" && !process.env.TEACHER_PASSWORD) throw Error("TEACHER_PASSWORD requis.");
 const handleQuiz = require("./quiz/server")(password);
 const admin = token();
+const handleClassQuiz = require("./quiz/server")(password, {teacherKey: admin, session: () => room});
 const hash = text => createHash("sha256").update(text).digest();
 function option(name) {
   const index=process.argv.indexOf(name,2);
@@ -75,7 +76,7 @@ function clearProjection() {
 }
 function command(data) {
   const {action} = data;
-  if (action==="phase" && Number.isInteger(data.phase) && data.phase>=0 && data.phase<=3) {
+  if (action==="phase" && Number.isInteger(data.phase) && data.phase>=0 && data.phase<=4) {
     if(room.phase!==data.phase||data.phase===0)clearProjection();
     room.phase=data.phase;
   } else if (action==="lesson") {
@@ -120,6 +121,7 @@ const server = http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,"http://localhost");
     const route=url.pathname;
+    if(route.startsWith("/quiz/atelier/api/")) return handleClassQuiz(req,res);
     if(route==="/quiz"||route.startsWith("/quiz/")) return handleQuiz(req,res);
     const method=req.method;
     const credential=req.headers.authorization?.replace(/^Bearer /,"");
