@@ -18,7 +18,7 @@ module.exports = function createQuizHandler(password, classroom) {
 
   function createRoom() {
     return { code: randomBytes(4).toString("hex").toUpperCase(), phase:"deck",
-      played:new Set(), players:new Map(), round:null, showRanking:false };
+      played:new Set(), players:new Map(), round:null, showRanking:false, recentAnswers:[] };
   }
 
   function shuffle() {
@@ -73,7 +73,17 @@ module.exports = function createQuizHandler(password, classroom) {
     if(action==="reset")room=createRoom();
     else if(action==="draw"&&room.phase==="deck"){
       if(!Number.isInteger(data.card)||!questions[data.card-1]||room.played.has(data.card))throw Error("Carte indisponible.");
-      room.round={id:token(),index:data.card-1,order:shuffle(),votes:new Map(),deadline:null};
+      const index=data.card-1;
+      const correct=questions[index][3];
+      const order=shuffle();
+      const last=room.recentAnswers.at(-1);
+      if(room.recentAnswers.length===2 && room.recentAnswers.every(position=>position===last) && order[last]===correct){
+        // Move the correct answer to one of the other three positions.
+        const alternative=(last+1+randomInt(3))%order.length;
+        [order[last],order[alternative]]=[order[alternative],order[last]];
+      }
+      room.recentAnswers=[...room.recentAnswers.slice(-1),order.indexOf(correct)];
+      room.round={id:token(),index,order,votes:new Map(),deadline:null};
       room.phase="preview";
       room.showRanking=false;
     } else if(action==="start"&&room.phase==="preview"&&durations.includes(data.seconds)){
